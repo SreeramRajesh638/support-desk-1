@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" ng-app="supportDesk" ng-strict-di>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support Desk - Customer Support Ticket Management</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body ng-controller="MainController as main" ng-class="main.session.user ? 'role-' + main.session.user.role : 'signed-out'" ng-cloak>
+
+  <aside class="rail" ng-if="main.session.user">
+    <a class="brand" ng-href="#!{{main.session.home()}}" aria-label="Support Desk home">SD</a>
+    <nav aria-label="Main">
+      <a ng-repeat="item in main.menu()" ng-href="#!{{item.path}}" ng-class="{active: main.isActive(item.path)}"><icon name="{{item.icon}}"></icon>{{item.label}}</a>
+    </nav>
+    <button type="button" class="theme" ng-click="main.theme.toggle()">
+      <icon name="{{main.theme.name === 'dark' ? 'sun' : 'moon'}}"></icon>{{main.theme.name === 'dark' ? 'Light' : 'Dark'}}
+    </button>
+  </aside>
+
+  <header class="topbar" ng-if="main.session.user">
+    <form class="finder" role="search" ng-if="!main.session.is('customer')" ng-submit="main.search()">
+      <icon name="search"></icon>
+      <input type="text" ng-model="main.query" placeholder="Find a ticket" aria-label="Find a ticket">
+    </form>
+    <a class="btn btn-main btn-new" href="#!/new"><icon name="plus"></icon>{{main.session.is('customer') ? 'New request' : 'New ticket'}}</a>
+    <div class="user">
+      <span class="avatar" aria-hidden="true">{{main.session.user.name | initials}}</span>
+      <span class="who"><b>{{main.session.user.name}}</b><small class="role">{{main.session.user.role}}</small></span>
+      <button type="button" class="btn" ng-click="main.signOut()">Sign out</button>
+    </div>
+  </header>
+
+  <!-- Only this part changes when the route changes: this is what makes it a SPA -->
+  <main ng-view></main>
+
+  <div class="toast" role="status" ng-show="main.toast.message">{{main.toast.message}}</div>
+
+  <!-- ================= VIEWS (route templates) ================= -->
+
+  <script type="text/ng-template" id="views/login.html">
+    <div class="gate">
+      <div class="art">
+        <p class="logo">Support Desk</p>
+        <svg viewBox="0 0 400 300" aria-hidden="true">
+          <path class="wire" d="M200 150L92 78M200 150L322 70M200 150L70 214M200 150L318 226"></path>
+          <circle class="halo" cx="200" cy="150" r="74"></circle><circle class="hub" cx="200" cy="150" r="46"></circle>
+          <path class="headset" d="M178 156v-8a22 22 0 0 1 44 0v8M178 150h-5v16h9v-16zM222 150h5v16h-9v-16zM222 166c0 8-8 11-16 11"></path>
+          <g class="say a"><path d="M36 48h104v46H84l-16 14V94H36z"></path><path class="txt" d="M52 64h70M52 78h44"></path></g>
+          <g class="say b"><path d="M270 38h98v48h-34l-18 15V86h-46z"></path><path class="txt" d="M286 55h66M286 70h36"></path></g>
+          <g class="say c"><path d="M22 192h92v44H72l-16 14v-14H22z"></path><path class="txt" d="M38 207h58M38 221h32"></path></g>
+          <g class="say d"><path d="M272 204h104v46h-36l-16 14v-14h-52z"></path><path class="txt" d="M288 220h72M288 234h48"></path></g>
+        </svg>
+        <p class="pitch">Every customer question, in one place.</p>
+      </div>
+      <div class="gate-form">
+        <h1>Sign in</h1>
+        <form name="loginForm" novalidate ng-submit="vm.signIn(loginForm)">
+          <label>Email
+            <input type="email" name="email" ng-model="vm.email" required autocomplete="username">
+            <em ng-if="loginForm.$submitted && loginForm.email.$invalid">Enter a valid email, like name@example.com.</em>
+          </label>
+          <label>Password
+            <input type="{{vm.show ? 'text' : 'password'}}" name="password" ng-model="vm.password" ng-trim="false" required autocomplete="current-password">
+            <em ng-if="loginForm.$submitted && loginForm.password.$invalid && !vm.error">Enter your password.</em>
+          </label>
+          <label class="check"><input type="checkbox" ng-model="vm.show"> Show password</label>
+          <p class="form-error" role="alert" ng-if="vm.error">{{vm.error}}</p>
+          <button type="submit" class="btn btn-main" ng-disabled="vm.busy">Sign in</button>
+        </form>
+        <p>New customer? <a href="#!/signup">Create an account</a></p>
+    <section class="demo">
+      <h2>Try a demo account</h2>
+      <div class="actions">
+        <button type="button" class="btn" ng-repeat="u in vm.demoUsers" ng-click="vm.useDemo(u)">{{u.name}}<small class="role">{{u.role}}</small></button>
+      </div>
+    </section>
+      </div>
+    </div>
+
+  </script>
+
+  <script type="text/ng-template" id="views/signup.html">
+    <div class="gate">
+      <div class="art">
+        <p class="logo">Support Desk</p>
+        <svg viewBox="0 0 400 300" aria-hidden="true">
+          <path class="wire" d="M200 150L92 78M200 150L322 70M200 150L70 214M200 150L318 226"></path>
+          <circle class="halo" cx="200" cy="150" r="74"></circle><circle class="hub" cx="200" cy="150" r="46"></circle>
+          <path class="headset" d="M178 156v-8a22 22 0 0 1 44 0v8M178 150h-5v16h9v-16zM222 150h5v16h-9v-16zM222 166c0 8-8 11-16 11"></path>
+          <g class="say a"><path d="M36 48h104v46H84l-16 14V94H36z"></path><path class="txt" d="M52 64h70M52 78h44"></path></g>
+          <g class="say b"><path d="M270 38h98v48h-34l-18 15V86h-46z"></path><path class="txt" d="M286 55h66M286 70h36"></path></g>
+          <g class="say c"><path d="M22 192h92v44H72l-16 14v-14H22z"></path><path class="txt" d="M38 207h58M38 221h32"></path></g>
+          <g class="say d"><path d="M272 204h104v46h-36l-16 14v-14h-52z"></path><path class="txt" d="M288 220h72M288 234h48"></path></g>
+        </svg>
+        <p class="pitch">Send a request and follow every step to the answer.</p>
+      </div>
+      <div class="gate-form">
+        <h1>Create an account</h1>
+        <form name="signupForm" novalidate ng-submit="vm.signUp(signupForm)">
+          <label>Your name
+            <input name="name" ng-model="vm.name" required maxlength="60" autocomplete="name">
+            <em ng-if="vm.showError(signupForm, 'name')">Enter your name.</em>
+          </label>
+          <label>Email
+            <input type="email" name="email" ng-model="vm.email" required autocomplete="username">
+            <em ng-if="vm.showError(signupForm, 'email')">Enter a valid email, like name@example.com.</em>
+          </label>
+          <label>Password
+            <input type="password" name="password" ng-model="vm.password" ng-trim="false" required ng-minlength="8" autocomplete="new-password">
+            <em ng-if="vm.showError(signupForm, 'password')">Use at least 8 characters.</em>
+          </label>
+          <label>Repeat password
+            <input type="password" name="repeat" ng-model="vm.repeat" ng-trim="false" required autocomplete="new-password">
+            <em ng-if="vm.showError(signupForm, 'repeat')">Enter the same password again.</em>
+          </label>
+          <p class="form-error" role="alert" ng-if="vm.error">{{vm.error}}</p>
+          <button type="submit" class="btn btn-main" ng-disabled="vm.busy">Create account</button>
+        </form>
+        <p>Already have an account? <a href="#!/login">Sign in</a></p>
+      </div>
+    </div>
+  </script>
+
+  <script type="text/ng-template" id="views/manager.html">
+    <div class="page-head">
+      <h1>Team dashboard</h1>
+      <a class="overdue-link" ng-if="vm.stats.overdue" href="#!/tickets?overdue=1">{{vm.stats.overdue}} overdue</a>
+    </div>
+
+    <section class="panel">
+      <h2>Deadlines</h2>
+      <deadline-line tickets="vm.active"></deadline-line>
+    </section>
+
+    <div class="thirds">
+      <section class="panel status-panel">
+        <h2>Tickets by status</h2>
+        <div class="donut-wrap">
+          <status-donut stats="vm.stats"></status-donut>
+          <div class="flow">
+            <a ng-repeat="s in vm.statuses" ng-href="#!/tickets?status={{s | escapeUrl}}" ng-class="s | cssName"><span>{{s}}</span><strong>{{vm.stats.byStatus[s]}}</strong></a>
+          </div>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>New tickets, last 7 days</h2>
+        <div class="week">
+          <div class="day" ng-repeat="d in vm.week" title="{{d.date | date:'d MMMM'}}: {{d.count}}">
+            <b>{{d.count}}</b><div class="col"><div ng-style="{height: d.percent + '%'}"></div></div><span>{{d.date | date:'EEE'}}</span>
+          </div>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Active tickets by agent</h2>
+        <div class="bar with-face" ng-repeat="a in vm.team">
+          <span class="avatar" aria-hidden="true">{{a.name | initials}}</span><span>{{a.name}}</span><b>{{a.count}}</b>
+          <div class="track"><div class="fill" ng-style="{width: a.percent + '%'}"></div></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="split">
+      <div>
+        <section class="block unassigned">
+          <h2>Waiting for an agent</h2>
+          <p class="panel empty" ng-if="!vm.unassigned.length">Every active ticket has an agent.</p>
+          <div class="ticket" ng-repeat="t in vm.unassigned track by t.id">
+            <span class="tag"><b>{{t.id}}</b><prio level="t.priority"></prio></span>
+            <span class="ticket-body">
+              <span class="grow"><a ng-href="#!/tickets/{{t.id}}">{{t.subject}}</a><small class="due" ng-class="{late: vm.isOverdue(t)}">{{t.dueAt | dueText}}</small></span>
+              <select ng-model="choice" ng-options="a.name as a.name for a in vm.agents"
+                      ng-change="vm.assign(t, choice)" aria-label="Assign ticket {{t.id}} to">
+                <option value="">Assign to</option>
+              </select>
+            </span>
+          </div>
+        </section>
+
+        <section class="block">
+          <h2>Next to resolve</h2>
+          <p class="panel empty" ng-if="!vm.urgent.length">No assigned tickets are active.</p>
+          <a class="ticket" ng-repeat="t in vm.urgent track by t.id" ng-href="#!/tickets/{{t.id}}">
+            <span class="tag"><b>{{t.id}}</b><prio level="t.priority"></prio></span>
+            <span class="ticket-body">
+              <span class="grow"><b>{{t.subject}}</b><small>{{t.agent}}</small></span>
+              <span class="due" ng-class="{late: vm.isOverdue(t)}">{{t.dueAt | dueText}}</span>
+            </span>
+          </a>
+        </section>
+      </div>
+
+      <div>
+        <section class="block">
+          <h2>All tickets by category</h2>
+          <div class="panel">
+            <div class="bar" ng-repeat="c in vm.categories">
+              <span>{{c.name}}</span><b>{{c.count}}</b>
+              <div class="track"><div class="fill" ng-style="{width: c.percent + '%'}"></div></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </script>
+
+  <script type="text/ng-template" id="views/agent.html">
+    <div class="page-head">
+      <h1>My work</h1>
+      <p class="tally"><b>{{vm.activeCount}}</b> active <b ng-class="{late: vm.overdueCount}">{{vm.overdueCount}}</b> overdue <b>{{vm.finishedCount}}</b> finished</p>
+    </div>
+
+    <section class="block">
+      <h2>Do this first</h2>
+      <p class="panel empty" ng-if="!vm.current">You have no active tickets. Take one from the list below.</p>
+      <div class="ticket hero" ng-if="vm.current">
+        <span class="tag"><b>{{vm.current.id}}</b><prio level="vm.current.priority"></prio></span>
+        <div class="ticket-body">
+          <h3>{{vm.current.subject}}</h3>
+          <p class="text">{{vm.current.description}}</p>
+          <p class="due" ng-class="{late: vm.isOverdue(vm.current)}">{{vm.current.dueAt | dueText}}</p>
+          <div class="actions">
+            <button type="button" class="btn btn-main" ng-click="vm.advance(vm.current)">{{vm.nextStep[vm.current.status].label}}</button>
+            <a class="btn" ng-href="#!/tickets/{{vm.current.id}}">Open ticket</a>
+          </div>
+        </div>
+        <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="{{vm.current.dueAt | dueText}}" ng-class="{late: vm.isOverdue(vm.current)}">
+          <circle cx="60" cy="60" r="50"></circle>
+          <circle class="left" cx="60" cy="60" r="50" pathLength="100" ng-attr-stroke-dasharray="{{vm.timeLeft}} 100"></circle>
+          <text x="60" y="60">{{vm.isOverdue(vm.current) ? 'Late' : (vm.timeLeft | number:0) + '%'}}</text>
+          <text class="small" x="60" y="78" ng-if="!vm.isOverdue(vm.current)">time left</text>
+        </svg>
+      </div>
+    </section>
+
+    <section class="panel" ng-if="vm.mine.length">
+      <h2>My deadlines</h2>
+      <deadline-line tickets="vm.mine"></deadline-line>
+    </section>
+
+    <div class="halves">
+      <section class="block queue">
+        <h2>Then these</h2>
+        <p class="panel empty" ng-if="!vm.queue.length">Nothing else is waiting.</p>
+        <div class="ticket" ng-repeat="t in vm.queue track by t.id">
+          <span class="tag"><b>{{t.id}}</b><prio level="t.priority"></prio></span>
+          <span class="ticket-body">
+            <span class="grow"><a ng-href="#!/tickets/{{t.id}}">{{t.subject}}</a><small class="due" ng-class="{late: vm.isOverdue(t)}">{{t.dueAt | dueText}}</small></span>
+            <button type="button" class="btn" ng-click="vm.advance(t)">{{vm.nextStep[t.status].label}}</button>
+          </span>
+        </div>
+      </section>
+
+      <section class="block available">
+        <h2>Free to take</h2>
+        <p class="panel empty" ng-if="!vm.available.length">Every active ticket has an agent.</p>
+        <div class="ticket" ng-repeat="t in vm.available track by t.id">
+          <span class="tag"><b>{{t.id}}</b><prio level="t.priority"></prio></span>
+          <span class="ticket-body">
+            <span class="grow"><a ng-href="#!/tickets/{{t.id}}">{{t.subject}}</a><small class="due" ng-class="{late: vm.isOverdue(t)}">{{t.dueAt | dueText}}</small></span>
+            <button type="button" class="btn" ng-click="vm.take(t)">Take ticket</button>
+          </span>
+        </div>
+      </section>
+    </div>
+  </script>
+
+  <script type="text/ng-template" id="views/customer.html">
+    <section class="ask">
+      <h1>What do you need help with, {{vm.name.split(' ')[0]}}?</h1>
+      <div class="topics">
+        <a ng-repeat="c in vm.categories" ng-href="#!/new?category={{c | escapeUrl}}"><icon name="{{c | cssName}}"></icon>{{c}}</a>
+      </div>
+    </section>
+
+    <h2 class="section-title">My requests</h2>
+    <div class="panel" ng-if="!vm.requests.length">
+      <p>You have no requests yet.</p>
+      <a class="btn btn-main" href="#!/new">New request</a>
+    </div>
+
+    <article class="request" ng-repeat="t in vm.requests | orderBy:'-createdAt' track by t.id">
+      <header>
+        <h3><a ng-href="#!/tickets/{{t.id}}">{{t.subject}}</a></h3>
+        <small>Request {{t.id}}, sent {{t.createdAt | date:'d MMM, h:mm a'}}</small>
+      </header>
+      <ol class="progress" aria-label="Status: {{t.status}}">
+        <li ng-repeat="s in vm.statuses" ng-class="{done: vm.isDone(t, s), now: s === t.status}">{{s}}</li>
+      </ol>
+      <p ng-if="vm.lastReply(t)"><b>{{vm.lastReply(t).author}}:</b> {{vm.lastReply(t).text}}</p>
+      <p class="empty" ng-if="!vm.lastReply(t)">No reply yet. {{t.agent ? t.agent + ' is handling this request.' : 'We will assign someone soon.'}}</p>
+    </article>
+  </script>
+
+  <script type="text/ng-template" id="views/ticket-list.html">
+    <div class="page-head">
+      <h1>Tickets</h1>
+      <div class="view-switch" role="group" aria-label="View">
+        <button type="button" ng-click="vm.setView('board')" aria-pressed="{{vm.view === 'board'}}">Board</button>
+        <button type="button" ng-click="vm.setView('list')" aria-pressed="{{vm.view === 'list'}}">List</button>
+      </div>
+    </div>
+
+    <div class="filters">
+      <label class="grow">Search
+        <input type="search" ng-model="vm.search" ng-change="vm.page = 1" placeholder="Subject, customer or ticket number">
+      </label>
+      <label ng-if="vm.view === 'list'">Status
+        <select ng-model="vm.status" ng-change="vm.page = 1" ng-options="s for s in vm.statuses">
+          <option value="">All</option>
+        </select>
+      </label>
+      <label>Priority
+        <select ng-model="vm.priority" ng-change="vm.page = 1" ng-options="p for p in vm.priorities">
+          <option value="">All</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" ng-model="vm.overdueOnly" ng-change="vm.page = 1"> Overdue only</label>
+      <button type="button" class="btn" ng-click="vm.clear()">Clear</button>
+    </div>
+
+    <!-- Board: one column for each status. Drag a card, or use its "Move to" menu -->
+    <div class="board" ng-if="vm.view === 'board'">
+      <section class="column" ng-repeat="s in vm.statuses" ng-class="s | cssName" ticket-drop="vm.move(id, s)">
+        <h2>{{s}} <span>{{cards.length}}</span></h2>
+        <article class="card" ticket-drag="t.id"
+                 ng-repeat="t in vm.tickets | filter:vm.matches | filter:{status: s}:true | orderBy:'dueAt' as cards track by t.id">
+          <div class="tag"><b>{{t.id}}</b><prio level="t.priority"></prio></div>
+          <div class="card-body">
+            <a ng-href="#!/tickets/{{t.id}}" draggable="false">{{t.subject}}</a>
+            <small>{{t.customer}}</small>
+            <p class="due" ng-if="vm.isActive(t)" ng-class="{late: vm.isOverdue(t)}">{{t.dueAt | dueText}}</p>
+            <div class="card-foot">
+              <span class="avatar" ng-if="t.agent" title="{{t.agent}}">{{t.agent | initials}}</span><span class="none" ng-if="!t.agent">Unassigned</span>
+              <select ng-init="target = s" ng-model="target" ng-options="o for o in vm.statuses"
+                      ng-change="vm.move(t.id, target)" aria-label="Move ticket {{t.id}} to"></select>
+            </div>
+          </div>
+        </article>
+        <p class="empty" ng-if="!cards.length">No tickets here</p>
+      </section>
+    </div>
+
+    <div ng-if="vm.view === 'list'">
+    <table class="tickets" ng-show="vm.filtered.length">
+      <thead>
+        <tr>
+          <th ng-repeat="c in vm.columns" aria-sort="{{vm.ariaSort(c.key)}}">
+            <button type="button" ng-click="vm.sortBy(c.key)">{{c.label}}
+              <span aria-hidden="true" ng-if="vm.sortKey === c.key">{{vm.reverse ? '▼' : '▲'}}</span>
+            </button>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr ng-repeat="t in vm.filtered = (vm.tickets | filter:vm.matches | orderBy:vm.sortValue:vm.reverse) | limitTo:vm.pageSize:(vm.page - 1) * vm.pageSize track by t.id">
+          <td class="num"><b>{{t.id}}</b></td>
+          <td class="seam"><a ng-href="#!/tickets/{{t.id}}">{{t.subject}}</a><small>{{t.customer}}</small></td>
+          <td class="priority"><prio level="t.priority"></prio></td>
+          <td><span class="status" ng-class="t.status | cssName">{{t.status}}</span></td>
+          <td ng-class="{none: !t.agent}">{{t.agent || 'Unassigned'}}</td>
+          <td class="num">{{t.createdAt | date:'d MMM, h:mm a'}}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="panel empty" ng-if="!vm.filtered.length">No tickets match. Try another search or clear the filters.</p>
+
+    <div class="pager" ng-if="vm.filtered.length">
+      <span>{{vm.filtered.length}} ticket{{vm.filtered.length === 1 ? '' : 's'}}, page {{vm.page}} of {{vm.pageCount()}}</span>
+      <button type="button" class="btn" ng-disabled="vm.page === 1" ng-click="vm.page = vm.page - 1">Previous</button>
+      <button type="button" class="btn" ng-disabled="vm.page >= vm.pageCount()" ng-click="vm.page = vm.page + 1">Next</button>
+    </div>
+    </div>
+  </script>
+
+  <script type="text/ng-template" id="views/ticket-form.html">
+    <h1>{{vm.isEdit ? 'Edit ticket ' + vm.ticket.id : 'New ' + vm.noun}}</h1>
+
+    <div class="split form-split">
+      <form class="panel form" name="ticketForm" novalidate ng-submit="vm.save(ticketForm)">
+        <label ng-if="!vm.isCustomer">Customer name
+          <input name="customer" ng-model="vm.ticket.customer" required maxlength="60">
+          <em ng-if="vm.showError(ticketForm, 'customer')">Enter the customer's name.</em>
+        </label>
+        <label ng-if="!vm.isCustomer">Customer email
+          <input type="email" name="email" ng-model="vm.ticket.email" required>
+          <em ng-if="vm.showError(ticketForm, 'email')">Enter a valid email, like name@example.com.</em>
+        </label>
+        <label class="wide">Subject
+          <input name="subject" ng-model="vm.ticket.subject" required ng-minlength="5" maxlength="100">
+          <em ng-if="vm.showError(ticketForm, 'subject')">Enter a subject of at least 5 characters.</em>
+        </label>
+        <label class="wide">Description
+          <textarea name="description" rows="5" ng-model="vm.ticket.description" required ng-minlength="10"></textarea>
+          <em ng-if="vm.showError(ticketForm, 'description')">Describe the problem in at least 10 characters.</em>
+        </label>
+        <fieldset class="wide">
+          <legend>Priority</legend>
+          <div class="choices priorities">
+            <label ng-repeat="p in vm.priorities" ng-class="p | cssName">
+              <input type="radio" name="priority" ng-model="vm.ticket.priority" ng-value="p">
+              <span>{{p}}<small>{{vm.dueHours[p]}} hours</small></span>
+            </label>
+          </div>
+        </fieldset>
+        <label>Category
+          <select name="category" ng-model="vm.ticket.category" required ng-options="c for c in vm.categories">
+            <option value="">Choose a category</option>
+          </select>
+          <em ng-if="vm.showError(ticketForm, 'category')">Choose a category.</em>
+        </label>
+        <label ng-if="!vm.isCustomer">Assign to
+          <select name="agent" ng-model="vm.ticket.agent" ng-options="a.name as a.name for a in vm.agents">
+            <option value="">Unassigned</option>
+          </select>
+        </label>
+        <div class="actions wide">
+          <button type="submit" class="btn btn-main">{{vm.isEdit ? 'Save changes' : 'Create ' + vm.noun}}</button>
+          <a class="btn" ng-href="{{vm.cancelUrl}}">Cancel</a>
+        </div>
+      </form>
+
+      <!-- Live preview: updates while typing because of two-way data binding -->
+      <aside class="preview" aria-label="Ticket preview">
+        <h2>Preview</h2>
+        <div class="ticket tall">
+          <span class="tag"><b>{{vm.ticket.id || 'New'}}</b><prio level="vm.ticket.priority"></prio></span>
+          <span class="ticket-body">
+            <b>{{ticketForm.subject.$viewValue || 'Subject'}}</b>
+            <span class="text">{{ticketForm.description.$viewValue || 'The description appears here.'}}</span>
+            <small>{{vm.ticket.customer || 'Customer name'}}<br>{{vm.ticket.category || 'No category yet'}}<br>{{vm.ticket.agent || 'Unassigned'}}</small>
+          </span>
+        </div>
+      </aside>
+    </div>
+  </script>
+
+  <script type="text/ng-template" id="views/ticket-detail.html">
+    <div class="panel" ng-if="!vm.ticket">
+      <h1>Ticket not found</h1>
+      <p>It may have been deleted, or it belongs to someone else. <a ng-href="{{vm.backUrl}}">Go back</a></p>
+    </div>
+
+    <div ng-if="vm.ticket">
+      <div class="page-head">
+        <a ng-href="{{vm.backUrl}}">{{vm.isCustomer ? 'Back to my requests' : 'Back to tickets'}}</a>
+        <div class="actions" ng-if="!vm.isCustomer">
+          <a class="btn" ng-href="#!/tickets/{{vm.ticket.id}}/edit">Edit</a>
+          <button type="button" class="btn btn-danger" ng-if="vm.isManager && !vm.confirming" ng-click="vm.confirming = true">Delete</button>
+          <span class="actions" ng-if="vm.confirming">Delete this ticket?
+            <button type="button" class="btn btn-danger" ng-click="vm.remove()">Yes, delete</button>
+            <button type="button" class="btn" ng-click="vm.confirming = false">Keep it</button>
+          </span>
+        </div>
+      </div>
+
+      <section class="ticket hero">
+        <span class="tag"><b>{{vm.ticket.id}}</b><prio level="vm.ticket.priority"></prio></span>
+        <div class="ticket-body">
+          <h1>{{vm.ticket.subject}}</h1>
+          <p class="text">{{vm.ticket.description}}</p>
+          <p class="due" ng-if="vm.isActive() && !vm.isCustomer" ng-class="{late: vm.isOverdue()}">{{vm.ticket.dueAt | dueText}}</p>
+        </div>
+      </section>
+
+      <div class="customer-status" ng-if="vm.isCustomer">
+        <ol class="progress" aria-label="Status: {{vm.ticket.status}}">
+          <li ng-repeat="s in vm.statuses" ng-class="{done: vm.isDone(s), now: s === vm.ticket.status}">{{s}}</li>
+        </ol>
+        <div class="actions" ng-if="vm.ticket.status === 'Resolved'">Did this solve your problem?
+          <button type="button" class="btn btn-main" ng-click="vm.change('status', 'Closed')">Yes, close it</button>
+          <button type="button" class="btn" ng-click="vm.change('status', 'Open')">No, reopen it</button>
+        </div>
+      </div>
+
+      <fieldset class="steps" ng-if="!vm.isCustomer">
+        <legend>Status</legend>
+        <div class="choices">
+          <label ng-repeat="s in vm.statuses">
+            <input type="radio" name="status" ng-model="vm.status" ng-value="s" ng-change="vm.change('status', vm.status)">
+            <span>{{s}}</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="split">
+        <section>
+          <h2>Conversation</h2>
+          <p class="empty" ng-if="!(vm.ticket.comments | filter:vm.canSee).length">No replies yet. Write the first one below.</p>
+          <article class="comment" ng-class="{internal: c.internal, customer: c.fromCustomer}" ng-repeat="c in vm.ticket.comments | filter:vm.canSee">
+            <span class="avatar" aria-hidden="true">{{c.author | initials}}</span>
+            <div class="bubble">
+              <header><b>{{c.author}}</b> <span ng-if="c.internal">Internal note</span>
+                <time>{{c.at | date:'d MMM, h:mm a'}}</time></header>
+              <p class="text">{{c.text}}</p>
+            </div>
+          </article>
+          <form class="panel" ng-submit="vm.addComment()">
+            <label>Add a reply
+              <textarea rows="3" ng-model="vm.comment.text"></textarea>
+            </label>
+            <div class="actions">
+              <button type="submit" class="btn btn-main" ng-disabled="!vm.comment.text">Add reply</button>
+              <label class="check" ng-if="!vm.isCustomer"><input type="checkbox" ng-model="vm.comment.internal"> Internal note (staff only)</label>
+            </div>
+          </form>
+        </section>
+
+        <aside>
+          <h2>Details</h2>
+          <div class="panel">
+            <label ng-if="!vm.isCustomer">Assigned to
+              <select ng-model="vm.agent" ng-options="a.name as a.name for a in vm.agents" ng-change="vm.change('agent', vm.agent)">
+                <option value="">Unassigned</option>
+              </select>
+            </label>
+            <dl>
+              <dt ng-if="vm.isCustomer">Agent</dt><dd ng-if="vm.isCustomer">{{vm.ticket.agent || 'Not assigned yet'}}</dd>
+              <dt>Customer</dt><dd>{{vm.ticket.customer}}<br>{{vm.ticket.email}}</dd>
+              <dt>Category</dt><dd>{{vm.ticket.category}}</dd>
+              <dt>Created</dt><dd>{{vm.ticket.createdAt | date:'d MMM y, h:mm a'}}</dd>
+            </dl>
+          </div>
+          <h2 ng-if="!vm.isCustomer">History</h2>
+          <ul class="history" ng-if="!vm.isCustomer">
+            <li ng-repeat="h in vm.ticket.history | orderBy:'-at'">{{h.text}}<time>{{h.at | date:'d MMM, h:mm a'}}</time></li>
+          </ul>
+        </aside>
+      </div>
+    </div>
+  </script>
+
+  <script type="text/ng-template" id="views/agents.html">
+    <h1>Agents</h1>
+    <ul class="panel agents">
+      <li ng-repeat="a in vm.agents">
+        <span class="avatar" aria-hidden="true">{{a.name | initials}}</span>
+        <span class="who"><b>{{a.name}}</b><small>{{a.team}}</small></span>
+        <span class="load">
+          <span>{{a.active}} active, {{a.done}} finished</span>
+          <span class="track"><span class="fill" ng-style="{width: a.percent + '%'}"></span></span>
+        </span>
+      </li>
+    </ul>
+    <p ng-if="vm.unassigned">{{vm.unassigned}} active ticket{{vm.unassigned === 1 ? ' is' : 's are'}} not assigned to anyone. <a href="#!/tickets?status=Open">See open tickets</a></p>
+  </script>
+
+  <!-- ================= SCRIPTS ================= -->
+  <script src="lib/angular.min.js"></script>
+  <script src="lib/angular-route.min.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/filters.js"></script>
+  <script src="js/directives.js"></script>
+  <script src="js/components.js"></script>
+  <script src="js/services/ticketService.js"></script>
+  <script src="js/services/toastService.js"></script>
+  <script src="js/services/themeService.js"></script>
+  <script src="js/services/sessionService.js"></script>
+  <script src="js/services/userService.js"></script>
+  <script src="js/controllers/mainController.js"></script>
+  <script src="js/controllers/loginController.js"></script>
+  <script src="js/controllers/signupController.js"></script>
+  <script src="js/controllers/managerController.js"></script>
+  <script src="js/controllers/agentDashboardController.js"></script>
+  <script src="js/controllers/customerController.js"></script>
+  <script src="js/controllers/ticketListController.js"></script>
+  <script src="js/controllers/ticketFormController.js"></script>
+  <script src="js/controllers/ticketDetailController.js"></script>
+  <script src="js/controllers/agentsController.js"></script>
+</body>
+</html>
